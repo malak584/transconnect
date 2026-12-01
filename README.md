@@ -92,3 +92,15 @@ Résultats observés :
 | Durée de vie | Illimitée : un seul token par utilisateur, sans expiration. | Courte : access 15 minutes, renouvelable avec un refresh (1 jour). |
 | Comment le révoquer ? | En supprimant la ligne du token en base : effet immédiat. | Difficile : un access reste valide jusqu'à son expiration ; la liste noire du refresh n'est pas traitée dans cet atelier. |
 | Idéal pour… | Scripts, outils internes, petits clients simples. | Applications mobiles et ERP qui appellent l'API, avec des jetons courts. |
+
+### B2. Vehicule, Offre et Entreprise
+
+- **Vehicule** : création réservée aux transporteurs (`IsTransporteur`), modification et suppression réservées au transporteur propriétaire ou à un admin ; `entreprise` est déduite de l'utilisateur et en lecture seule.
+- **Offre** : création réservée aux transporteurs ; `transporteur` est déduit de l'utilisateur et en lecture seule ; `IsOwnerEntrepriseOrAdmin` est réutilisée sans duplication grâce à l'attribut `owner_field = 'transporteur'` défini sur la vue. Le véhicule doit appartenir à l'entreprise de l'utilisateur connecté (comparaison `vehicule.entreprise` / `request.user.entreprise` dans le serializer).
+- **`get_queryset` de Offre** : un admin voit tout, un transporteur voit `transporteur = son entreprise`, un chargeur voit `expedition__entreprise = son entreprise`. Une offre hors de ce périmètre renvoie 404 (on ne confirme pas son existence).
+- **`statut` de Offre est en lecture seule** : sinon un transporteur pourrait s'auto-déclarer « acceptée », ce qui déclenche la cascade du modèle sur l'expédition (et refuse les offres concurrentes). L'acceptation par le chargeur n'est pas traitée dans cet atelier.
+- **Entreprise** : lecture seule (`ReadOnlyModelViewSet`) ; le gérant n'est pas exposé.
+- **`GET /api/expeditions/{id}/offres/`** : réservé au chargeur propriétaire de l'expédition ou à un admin (403 pour tous les autres, y compris le transporteur auteur d'une offre).
+- Les règles du modèle (`clean`) qui lèvent une `ValidationError` Django (doublon d'offre, expédition fermée, entreprise du mauvais type…) donnent une réponse 400 et non une erreur 500.
+
+**Pourquoi un transporteur ne doit-il pas voir les offres de ses concurrents ?** Parce qu'une offre contient le prix et le délai qu'un transporteur propose : ce sont des informations commerciales confidentielles. Un concurrent qui les voit pourrait s'aligner ou faire une offre légèrement moins chère sans jamais dévoiler son propre prix, ce qui fausse la concurrence ; la confidentialité des offres protège aussi les transporteurs entre eux. Seul le chargeur qui a publié l'expédition (et l'admin) a besoin de comparer toutes les offres.

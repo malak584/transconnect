@@ -19,7 +19,9 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from EntrepriseApp.views import InscriptionView
+from EntrepriseApp.view_api import EntrepriseViewSet
 from ExpeditionsApp.view_api import ExpeditionViewSet
+from OffresApp.view_api import OffreViewSet
 from VehiculesApp.view_api import VehiculeViewSet
 from rest_framework.authtoken.views import obtain_auth_token
 from rest_framework.routers import DefaultRouter
@@ -27,6 +29,8 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 router = DefaultRouter()
 router.register(r'expeditions', ExpeditionViewSet, basename='expedition')
 router.register(r'vehicules', VehiculeViewSet, basename='vehicule')
+router.register(r'offres', OffreViewSet, basename='offre')
+router.register(r'entreprises', EntrepriseViewSet, basename='entreprise')
 
 
 admin.site.site_header = "TransConnect — Espace opérations"

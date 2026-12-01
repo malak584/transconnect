@@ -1,32 +1,30 @@
-from django.core.exceptions import ValidationError as DjangoValidationError
-from rest_framework import serializers, viewsets
-from rest_framework.exceptions import PermissionDenied
+from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
+from config.api_mixins import EntrepriseDeLUtilisateurMixin
 from config.permissions import IsChargeur, IsOwnerEntrepriseOrAdmin
+from OffresApp.serializers import OffreSerializer
 
 from .serializers import ExpeditionSerializer
 from .models import Expedition
 
 
-class ExpeditionViewSet(viewsets.ModelViewSet):
+class ExpeditionViewSet(EntrepriseDeLUtilisateurMixin, viewsets.ModelViewSet):
     queryset = Expedition.objects.all()
     serializer_class = ExpeditionSerializer
 
     def get_permissions(self):
         if self.action == 'create':
             return [IsAuthenticated(), IsChargeur()]
-        if self.action in ['update', 'partial_update', 'destroy']:
+        if self.action in ['update', 'partial_update', 'destroy', 'offres']:
             return [IsAuthenticated(), IsOwnerEntrepriseOrAdmin()]
         return [IsAuthenticated()]
 
-    def perform_create(self, serializer):
-        # entreprise : deduite de l'utilisateur connecte, jamais du corps de la requete
-        entreprise = getattr(self.request.user, 'entreprise', None)
-        if entreprise is None:
-            raise PermissionDenied("Vous devez d'abord créer votre entreprise.")
-        try:
-            serializer.save(entreprise=entreprise)
-        except DjangoValidationError as erreur:
-            # regle du modele (l'entreprise doit etre de type chargeur) : 400 et non 500
-            raise serializers.ValidationError(erreur.message_dict if hasattr(erreur, 'error_dict') else erreur.messages)
+    @action(detail=True, methods=['get'])
+    def offres(self, request, pk=None):
+        """Offres recues sur l'expedition : prix de tous les transporteurs, donc reserve au chargeur proprietaire (ou admin)."""
+        expedition = self.get_object()  # declenche has_object_permission
+        offres = expedition.offres.select_related('expedition', 'transporteur', 'vehicule').order_by('-created_at')
+        return Response(OffreSerializer(offres, many=True, context={'request': request}).data)
