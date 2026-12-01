@@ -84,14 +84,7 @@ Résultats observés :
 
 **Pourquoi ne jamais mettre d'information secrète dans un JWT ?** Le payload est seulement encodé en base64, pas chiffré : n'importe qui qui possède le jeton peut le décoder sans connaître la `SECRET_KEY` (la clé ne sert qu'à vérifier la signature). La signature garantit que le contenu n'a pas été modifié, pas qu'il est confidentiel. Un mot de passe ou une donnée sensible placés dans le jeton seraient donc lisibles par tous ceux qui l'interceptent ou le copient.
 
-### Comparaison Token DRF / JWT (B1.10)
-
-| Critère | Token DRF | JWT (SimpleJWT) |
-|---------|-----------|-----------------|
-| Où est-il vérifié ? | En base de données : le serveur cherche le token dans la table `authtoken_token` à chaque requête. | Par la signature, avec la `SECRET_KEY` : le serveur n'a pas besoin de consulter la base pour valider le jeton. |
-| Durée de vie | Illimitée : un seul token par utilisateur, sans expiration. | Courte : access 15 minutes, renouvelable avec un refresh (1 jour). |
-| Comment le révoquer ? | En supprimant la ligne du token en base : effet immédiat. | Difficile : un access reste valide jusqu'à son expiration ; la liste noire du refresh n'est pas traitée dans cet atelier. |
-| Idéal pour… | Scripts, outils internes, petits clients simples. | Applications mobiles et ERP qui appellent l'API, avec des jetons courts. |
+**Comparaison Token DRF / JWT (B1.10)** : voir le tableau de la section « Sécurité » ci-dessous.
 
 ### B2. Vehicule, Offre et Entreprise
 
@@ -104,3 +97,54 @@ Résultats observés :
 - Les règles du modèle (`clean`) qui lèvent une `ValidationError` Django (doublon d'offre, expédition fermée, entreprise du mauvais type…) donnent une réponse 400 et non une erreur 500.
 
 **Pourquoi un transporteur ne doit-il pas voir les offres de ses concurrents ?** Parce qu'une offre contient le prix et le délai qu'un transporteur propose : ce sont des informations commerciales confidentielles. Un concurrent qui les voit pourrait s'aligner ou faire une offre légèrement moins chère sans jamais dévoiler son propre prix, ce qui fausse la concurrence ; la confidentialité des offres protège aussi les transporteurs entre eux. Seul le chargeur qui a publié l'expédition (et l'admin) a besoin de comparer toutes les offres.
+
+## Sécurité
+
+### Authentification
+
+| Mécanisme | Route / en-tête | Remarque |
+|-----------|-----------------|----------|
+| JWT (SimpleJWT) | `POST /api/auth/jwt/`, `POST /api/auth/jwt/refresh/` ; `Authorization: Bearer <access>` | Access 15 min, refresh 1 jour. |
+| Token DRF | `POST /api/auth/token/` ; `Authorization: Token <token>` | Un token par utilisateur, sans expiration. |
+| Session | `/api-auth/login/` (Browsable API) | Pour l'utilisation dans le navigateur. |
+| Basic | `curl -u utilisateur:mot_de_passe` | Renvoie le mot de passe à chaque requête : à réserver au HTTPS. |
+
+`JWTAuthentication` est la première classe de `DEFAULT_AUTHENTICATION_CLASSES` : un anonyme reçoit donc bien 401 (et non 403). Permission par défaut : `IsAuthenticated`.
+
+### Matrice des droits finale
+
+Rôles : `chargeur`, `transporteur`, `administrateur` (champ `role` de `Utilisateur`).
+
+| Ressource | Lecture | Création | Modification / suppression |
+|-----------|---------|----------|----------------------------|
+| Expedition | Tout utilisateur authentifié | Chargeur, pour sa propre entreprise (`entreprise` déduite de l'utilisateur) | Chargeur propriétaire, ou admin |
+| `GET /api/expeditions/{id}/offres/` | Chargeur propriétaire de l'expédition, ou admin | — | — |
+| Offre | Transporteur : ses offres ; chargeur : les offres reçues sur ses expéditions ; admin : tout | Transporteur, pour sa propre entreprise (`transporteur` déduit), avec son véhicule | Transporteur propriétaire, ou admin |
+| Vehicule | Tout utilisateur authentifié | Transporteur, pour sa propre entreprise (`entreprise` déduite) | Transporteur propriétaire, ou admin |
+| Entreprise | Tout utilisateur authentifié | Non exposé (lecture seule) | Non exposé (lecture seule) |
+
+Codes de réponse : 401 si l'utilisateur n'est pas authentifié, 403 si son rôle ou son statut de propriétaire ne l'autorise pas, 404 pour une offre hors de son périmètre.
+
+### Comparaison Token DRF / JWT
+
+| Critère | Token DRF | JWT (SimpleJWT) |
+|---------|-----------|-----------------|
+| Où est-il vérifié ? | En base de données : le serveur cherche le token dans la table `authtoken_token` à chaque requête. | Par la signature, avec la `SECRET_KEY` : le serveur n'a pas besoin de consulter la base pour valider le jeton. |
+| Durée de vie | Illimitée : un seul token par utilisateur, sans expiration. | Courte : access 15 minutes, renouvelable avec un refresh (1 jour). |
+| Comment le révoquer ? | En supprimant la ligne du token en base : effet immédiat. | Difficile : un access reste valide jusqu'à son expiration ; la liste noire du refresh n'est pas traitée dans cet atelier. |
+| Idéal pour… | Scripts, outils internes, petits clients simples. | Applications mobiles et ERP qui appellent l'API, avec des jetons courts. |
+
+### Comptes de test
+
+Noms d'utilisateur uniquement (les mots de passe ne sont jamais notés dans le dépôt) : `chargeur_a`, `chargeur_b` (rôle chargeur), `transporteur_a`, `transporteur_b` (rôle transporteur), `admin_a` (rôle administrateur).
+
+### Résultat des tests
+
+`python manage.py test` : **157 tests, tous réussis**, dont les tests de l'API :
+
+- Expedition : visiteur anonyme (401), permissions par rôle et par propriétaire, `entreprise` déduite de l'utilisateur, authentification par token et par JWT (paire de jetons, `Bearer`, jeton falsifié, jeton expiré, renouvellement).
+- Vehicule, Offre, Entreprise : 401 / 403 / 404, création réservée aux transporteurs, véhicule d'un autre transporteur refusé, `statut` et `transporteur` non modifiables, portée de `get_queryset` selon le rôle, action `/offres/` réservée au chargeur propriétaire, Entreprise en lecture seule.
+
+### Secrets
+
+Aucun mot de passe, token ni `SECRET_KEY` n'est dans le dépôt : `SECRET_KEY` est lue dans `.env` (ignoré par git), la base `*.sqlite3` est ignorée, et les mots de passe des tests d'API et d'authentification sont générés à l'exécution (les anciens tests utilisent un mot de passe factice, sans valeur).
