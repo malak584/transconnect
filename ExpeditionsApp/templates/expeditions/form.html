@@ -2,11 +2,19 @@
 {% block title %}{% if object %}Modifier l'expédition{% else %}Publier une expédition{% endif %}{% endblock %}
 
 {% block content %}
-<h2>{% if object %}Modifier l'expédition {{ object.reference }}{% else %}Publier une expédition pour {{ entreprise.raison_sociale }}{% endif %}</h2>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Enregistrer</button>
-</form>
-<a class="retour" href="{% url 'expeditions:liste' %}">← Retour à la liste</a>
+<h1 class="mt-2">{% if object %}Modifier l'expédition {{ object.reference }}{% else %}Publier une expédition pour {{ user.entreprise.raison_sociale }}{% endif %}</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'expeditions:liste' %}">Expéditions</a></li>
+  <li class="breadcrumb-item active">{% if object %}Modifier{% else %}Publier{% endif %}</li>
+</ol>
+<div class="card mb-4" style="max-width: 720px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <button type="submit" class="btn btn-primary">Enregistrer</button>
+      <a class="btn btn-link" href="{% url 'expeditions:liste' %}">← Retour à la liste</a>
+    </form>
+  </div>
+</div>
 {% endblock %}

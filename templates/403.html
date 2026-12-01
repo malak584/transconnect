@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Accès interdit{% endblock %}
+
+{% block content %}
+<h1 class="mt-2">Accès interdit</h1>
+<div class="alert alert-warning">
+  Cette page est réservée à un autre type d'entreprise.
+  {% if user.is_authenticated and not user.entreprise %}
+  Vous n'avez pas encore d'entreprise : <a href="{% url 'entreprises:ajouter' %}">créez la vôtre</a>.
+  {% endif %}
+</div>
+<a class="btn btn-link px-0" href="{% url 'accueil' %}">← Retour à l'accueil</a>
+{% endblock %}

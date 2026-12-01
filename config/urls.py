@@ -18,6 +18,8 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from EntrepriseApp.views import InscriptionView
+
 admin.site.site_header = "TransConnect — Espace opérations"
 admin.site.site_title = "TransConnect Admin"
 admin.site.index_title = "Pilotage des expéditions, offres et flotte"
@@ -29,4 +31,6 @@ urlpatterns = [
     path('vehicules/', include('VehiculesApp.urls')),
     path('offres/', include('OffresApp.urls')),
     path('entreprises/', include('EntrepriseApp.urls')),
+    path('comptes/inscription/', InscriptionView.as_view(), name='inscription'),
+    path('comptes/', include('django.contrib.auth.urls')),
 ]

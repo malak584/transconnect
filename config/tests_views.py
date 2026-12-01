@@ -10,7 +10,7 @@ from VehiculesApp.models import Vehicule
 
 
 def creer_entreprise(type_entreprise, n):
-    gerant = Utilisateur.objects.create_user(f"g{n}", f"g{n}@gmail.com", 'motdepasse', telephone='12345678')
+    gerant = Utilisateur.objects.create_user(f"g{n}", f"g{n}@gmail.com", None, telephone='12345678')
     return Entreprise.objects.create(raison_sociale=f"Ste {n}", matricule_fiscal=f"123456{n}AAM000", type_entreprise=type_entreprise,
                                      adresse='12 rue de la Liberté, Tunis', gerant=gerant)
 
@@ -97,10 +97,18 @@ class RequetesDeLectureTest(DonneesMixin, TestCase):
 
 
 class SuppressionTest(DonneesMixin, TestCase):
+    def setUp(self):
+        # transporteur connecte : vehicules et offres ; le chargeur est reconnecte au besoin
+        self.client.force_login(self.transporteur.gerant)
+
+    def connecter_chargeur(self):
+        self.client.force_login(self.chargeur.gerant)
+
     def test_get_affiche_la_confirmation_et_ne_supprime_rien(self):
-        for nom, arg in (('expeditions:supprimer', self.expedition.reference),
-                         ('vehicules:supprimer', self.vehicule.pk),
-                         ('offres:supprimer', self.offre.pk)):
+        for nom, arg, entreprise in (('expeditions:supprimer', self.expedition.reference, self.chargeur),
+                                     ('vehicules:supprimer', self.vehicule.pk, self.transporteur),
+                                     ('offres:supprimer', self.offre.pk, self.transporteur)):
+            self.client.force_login(entreprise.gerant)
             reponse = self.client.get(reverse(nom, args=[arg]))
             self.assertEqual(reponse.status_code, 200, nom)
             self.assertContains(reponse, 'Oui, supprimer')
@@ -121,6 +129,7 @@ class SuppressionTest(DonneesMixin, TestCase):
         self.assertFalse(Vehicule.objects.filter(pk=v.pk).exists())
 
     def test_post_supprime_une_expedition(self):
+        self.connecter_chargeur()
         reponse = self.client.post(reverse('expeditions:supprimer', args=[self.expedition.reference]))
         self.assertRedirects(reponse, reverse('expeditions:liste'))
         self.assertFalse(Expedition.objects.filter(pk=self.expedition.pk).exists())
@@ -131,6 +140,7 @@ class SuppressionTest(DonneesMixin, TestCase):
     def test_csrf_exige_sur_les_formulaires_de_suppression(self):
         from django.test import Client
         client = Client(enforce_csrf_checks=True)
+        client.force_login(self.transporteur.gerant)
         reponse = client.post(reverse('offres:supprimer', args=[self.offre.pk]))
         self.assertEqual(reponse.status_code, 403)
         self.assertTrue(Offre.objects.filter(pk=self.offre.pk).exists())
@@ -146,8 +156,11 @@ class SuppressionTest(DonneesMixin, TestCase):
 
 
 class VehiculeFormTest(DonneesMixin, TestCase):
+    def setUp(self):
+        self.client.force_login(self.transporteur.gerant)
+
     def donnees(self, **kwargs):
-        valeurs = {'immatriculation': '555TUN5', 'type_vehicule': 'fourgon', 'capacite_kg': 2000, 'entreprise': self.transporteur.pk}
+        valeurs = {'immatriculation': '555TUN5', 'type_vehicule': 'fourgon', 'capacite_kg': 2000}
         valeurs.update(kwargs)
         return valeurs
 
@@ -167,11 +180,18 @@ class VehiculeFormTest(DonneesMixin, TestCase):
         self.assertTrue(reponse.context['form'].errors)
         self.assertEqual(Vehicule.objects.count(), 1)
 
-    def test_un_chargeur_nest_pas_propose_comme_proprietaire(self):
+    def test_le_formulaire_nexpose_pas_lentreprise(self):
         reponse = self.client.get(reverse('vehicules:ajouter'))
-        self.assertNotIn(self.chargeur, reponse.context['form'].fields['entreprise'].queryset)
-        reponse = self.client.post(reverse('vehicules:ajouter'), self.donnees(entreprise=self.chargeur.pk))
-        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(set(reponse.context['form'].fields), {'immatriculation', 'type_vehicule', 'capacite_kg'})
+
+    def test_lentreprise_vient_de_lutilisateur_connecte(self):
+        self.client.post(reverse('vehicules:ajouter'), self.donnees(entreprise=self.chargeur.pk))
+        self.assertEqual(Vehicule.objects.get(immatriculation='555TUN5').entreprise, self.transporteur)
+
+    def test_un_chargeur_ne_peut_pas_ajouter_de_vehicule(self):
+        self.client.force_login(self.chargeur.gerant)
+        self.assertEqual(self.client.get(reverse('vehicules:ajouter')).status_code, 403)
+        self.assertEqual(self.client.post(reverse('vehicules:ajouter'), self.donnees()).status_code, 403)
         self.assertEqual(Vehicule.objects.count(), 1)
 
     def test_modification(self):
@@ -187,33 +207,42 @@ class VehiculeFormTest(DonneesMixin, TestCase):
 
 
 class ExpeditionFormTest(DonneesMixin, TestCase):
+    def setUp(self):
+        self.client.force_login(self.chargeur.gerant)
+
     def donnees(self, **kwargs):
         valeurs = {'ville_depart': 'Sousse', 'ville_arrivee': 'Gabes', 'date_souhaitee': '2026-12-15',
                    'description': 'Meubles', 'poids_kg': '800'}
         valeurs.update(kwargs)
         return valeurs
 
-    def test_creation_pour_le_chargeur_de_lurl(self):
-        reponse = self.client.post(reverse('expeditions:ajouter', args=[self.chargeur.pk]), self.donnees())
+    def test_creation_pour_le_chargeur_connecte(self):
+        reponse = self.client.post(reverse('expeditions:ajouter'), self.donnees())
         e = Expedition.objects.get(ville_depart='Sousse')
         self.assertRedirects(reponse, reverse('expeditions:detail', args=[e.reference]))
         self.assertEqual(e.entreprise, self.chargeur)
         self.assertEqual(e.statut, 'publiee')
 
     def test_statut_et_entreprise_ne_viennent_pas_du_client(self):
-        self.client.post(reverse('expeditions:ajouter', args=[self.chargeur.pk]),
+        self.client.post(reverse('expeditions:ajouter'),
                          self.donnees(statut='livree', entreprise=self.transporteur.pk, reference='EXP-99-99999'))
         e = Expedition.objects.get(ville_depart='Sousse')
         self.assertEqual(e.statut, 'publiee')
         self.assertEqual(e.entreprise, self.chargeur)
         self.assertNotEqual(e.reference, 'EXP-99-99999')
 
+    def test_le_formulaire_nexpose_pas_lentreprise(self):
+        reponse = self.client.get(reverse('expeditions:ajouter'))
+        self.assertNotIn('entreprise', reponse.context['form'].fields)
+
     def test_un_transporteur_ne_peut_pas_publier(self):
-        reponse = self.client.post(reverse('expeditions:ajouter', args=[self.transporteur.pk]), self.donnees())
-        self.assertEqual(reponse.status_code, 404)
+        self.client.force_login(self.transporteur.gerant)
+        reponse = self.client.post(reverse('expeditions:ajouter'), self.donnees())
+        self.assertEqual(reponse.status_code, 403)
+        self.assertFalse(Expedition.objects.filter(ville_depart='Sousse').exists())
 
     def test_poids_negatif_refuse(self):
-        reponse = self.client.post(reverse('expeditions:ajouter', args=[self.chargeur.pk]), self.donnees(poids_kg='-5'))
+        reponse = self.client.post(reverse('expeditions:ajouter'), self.donnees(poids_kg='-5'))
         self.assertEqual(reponse.status_code, 200)
         self.assertIn('poids_kg', reponse.context['form'].errors)
 
@@ -234,8 +263,11 @@ class OffreFormTest(DonneesMixin, TestCase):
         cls.vehicule_autre = Vehicule.objects.create(immatriculation='999TUN9', type_vehicule='camion_porteur',
                                                     capacite_kg=10000, entreprise=cls.autre_transporteur)
 
+    def setUp(self):
+        self.client.force_login(self.transporteur.gerant)
+
     def url(self):
-        return reverse('offres:ajouter', args=[self.transporteur.pk])
+        return reverse('offres:ajouter')
 
     def donnees(self, **kwargs):
         valeurs = {'expedition': self.exp_ouverte.pk, 'vehicule': self.vehicule.pk, 'prix': '700', 'delai_jours': 3}
@@ -281,8 +313,10 @@ class OffreFormTest(DonneesMixin, TestCase):
         self.assertEqual(Offre.objects.filter(expedition=self.exp_ouverte).count(), 1)
 
     def test_chargeur_ne_peut_pas_proposer(self):
-        reponse = self.client.get(reverse('offres:ajouter', args=[self.chargeur.pk]))
-        self.assertEqual(reponse.status_code, 404)
+        self.client.force_login(self.chargeur.gerant)
+        self.assertEqual(self.client.get(self.url()).status_code, 403)
+        self.assertEqual(self.client.post(self.url(), self.donnees()).status_code, 403)
+        self.assertFalse(Offre.objects.filter(expedition=self.exp_ouverte).exists())
 
     def test_modification_limitee_au_prix_et_au_delai(self):
         reponse = self.client.get(reverse('offres:modifier', args=[self.offre.pk]))

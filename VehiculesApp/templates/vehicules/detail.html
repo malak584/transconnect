@@ -2,33 +2,54 @@
 {% block title %}Véhicule {{ vehicule.immatriculation }}{% endblock %}
 
 {% block content %}
-<h2>Véhicule {{ vehicule.immatriculation|upper }}</h2>
-<dl>
-  <dt>Transporteur</dt>
-  <dd><a href="{% url 'entreprises:detail' vehicule.entreprise.pk %}">{{ vehicule.entreprise.raison_sociale }}</a></dd>
-  <dt>Type</dt><dd>{{ vehicule.get_type_vehicule_display }}</dd>
-  <dt>Capacité</dt><dd>{{ vehicule.capacite_kg }} kg</dd>
-  <dt>Disponibilité</dt><dd>{{ vehicule.disponible|yesno:"Disponible,Indisponible" }}</dd>
-  <dt>Ajouté le</dt><dd>{{ vehicule.created_at|date:"d/m/Y" }}</dd>
-</dl>
+<h1 class="mt-2">Véhicule {{ vehicule.immatriculation|upper }}</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'vehicules:liste' %}">Véhicules</a></li>
+  <li class="breadcrumb-item active">{{ vehicule.immatriculation|upper }}</li>
+</ol>
 
-<h3>{{ offres|length }} offre{{ offres|length|pluralize }} avec ce véhicule</h3>
-<ul class="liste">
-  {% for offre in offres %}
-  <li>
-    <a href="{% url 'offres:detail' offre.pk %}">Offre n°{{ offre.pk }}</a>
-    — expédition <a href="{% url 'expeditions:detail' offre.expedition.reference %}">{{ offre.expedition.reference }}</a>
-    — {{ offre.prix|floatformat:2 }} DT
-    <span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span>
-  </li>
-  {% empty %}
-  <li>Ce véhicule n'a encore fait aucune offre.</li>
-  {% endfor %}
-</ul>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-circle-info me-1"></i> Détails</div>
+  <div class="card-body">
+    <dl class="detail">
+      <dt>Transporteur</dt>
+      <dd><a href="{% url 'entreprises:detail' vehicule.entreprise.pk %}">{{ vehicule.entreprise.raison_sociale }}</a></dd>
+      <dt>Type</dt><dd>{{ vehicule.get_type_vehicule_display }}</dd>
+      <dt>Capacité</dt><dd>{{ vehicule.capacite_kg }} kg</dd>
+      <dt>Disponibilité</dt><dd>{{ vehicule.disponible|yesno:"Disponible,Indisponible" }}</dd>
+      <dt>Ajouté le</dt><dd>{{ vehicule.created_at|date:"d/m/Y" }}</dd>
+    </dl>
+  </div>
+  {% if vehicule.entreprise.gerant_id == user.pk %}
+  <div class="card-footer">
+    <a class="btn btn-primary btn-sm" href="{% url 'vehicules:modifier' vehicule.pk %}"><i class="fas fa-pen me-1"></i>Modifier</a>
+    <a class="btn btn-outline-danger btn-sm" href="{% url 'vehicules:supprimer' vehicule.pk %}"><i class="fas fa-trash me-1"></i>Supprimer</a>
+  </div>
+  {% endif %}
+</div>
 
-<p>
-  <a href="{% url 'vehicules:modifier' vehicule.pk %}">Modifier</a> ·
-  <a href="{% url 'vehicules:supprimer' vehicule.pk %}">Supprimer</a>
-</p>
-<a class="retour" href="{% url 'vehicules:liste' %}">← Retour à la liste</a>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-file-invoice-dollar me-1"></i>
+    {{ offres|length }} offre{{ offres|length|pluralize }} avec ce véhicule</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Offre</th><th>Expédition</th><th>Prix</th><th>Statut</th></tr></thead>
+        <tbody>
+          {% for offre in offres %}
+          <tr>
+            <td><a href="{% url 'offres:detail' offre.pk %}">Offre n°{{ offre.pk }}</a></td>
+            <td><a href="{% url 'expeditions:detail' offre.expedition.reference %}">{{ offre.expedition.reference }}</a></td>
+            <td>{{ offre.prix|floatformat:2 }} DT</td>
+            <td><span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">Ce véhicule n'a encore fait aucune offre.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<a class="btn btn-link px-0" href="{% url 'vehicules:liste' %}">← Retour à la liste</a>
 {% endblock %}

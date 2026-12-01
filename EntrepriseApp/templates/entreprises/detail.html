@@ -2,50 +2,103 @@
 {% block title %}{{ entreprise.raison_sociale }}{% endblock %}
 
 {% block content %}
-<h2>{{ entreprise.raison_sociale }}</h2>
-<dl>
-  <dt>Type</dt><dd>{{ entreprise.get_type_entreprise_display|title }}</dd>
-  <dt>Matricule fiscal</dt><dd>{{ entreprise.matricule_fiscal|upper }}</dd>
-  <dt>Adresse</dt><dd>{{ entreprise.adresse|linebreaksbr }}</dd>
-  <dt>Gérant</dt><dd>{{ entreprise.gerant.get_full_name|default:entreprise.gerant.username }}</dd>
-  <dt>Inscrite le</dt><dd>{{ entreprise.created_at|date:"d/m/Y" }}</dd>
-</dl>
+<h1 class="mt-2">{{ entreprise.raison_sociale }}</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'entreprises:liste' %}">Entreprises</a></li>
+  <li class="breadcrumb-item active">{{ entreprise.raison_sociale }}</li>
+</ol>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-circle-info me-1"></i> Informations</div>
+  <div class="card-body">
+    <dl class="detail">
+      <dt>Type</dt><dd>{{ entreprise.get_type_entreprise_display|title }}</dd>
+      <dt>Matricule fiscal</dt><dd>{{ entreprise.matricule_fiscal|upper }}</dd>
+      <dt>Adresse</dt><dd>{{ entreprise.adresse|linebreaksbr }}</dd>
+      <dt>Gérant</dt><dd>{{ entreprise.gerant.get_full_name|default:entreprise.gerant.username }}</dd>
+      <dt>Inscrite le</dt><dd>{{ entreprise.created_at|date:"d/m/Y" }}</dd>
+    </dl>
+  </div>
+  {% if entreprise.gerant_id == user.pk %}
+  <div class="card-footer">
+    {% if entreprise.type_entreprise == 'transporteur' %}
+    <a class="btn btn-primary btn-sm" href="{% url 'offres:ajouter' %}"><i class="fas fa-plus me-1"></i>Proposer une offre</a>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'vehicules:ajouter' %}"><i class="fas fa-truck me-1"></i>Ajouter un véhicule</a>
+    {% else %}
+    <a class="btn btn-primary btn-sm" href="{% url 'expeditions:ajouter' %}"><i class="fas fa-plus me-1"></i>Publier une expédition</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
 
 {% if entreprise.type_entreprise == 'transporteur' %}
-<p><a href="{% url 'offres:ajouter' entreprise.pk %}">+ Proposer une offre</a></p>
-<h3>Véhicules ({{ vehicules|length }})</h3>
-<ul class="liste">
-  {% for vehicule in vehicules %}
-  <li><a href="{% url 'vehicules:detail' vehicule.pk %}">{{ vehicule.immatriculation|upper }}</a>
-      — {{ vehicule.get_type_vehicule_display }}, {{ vehicule.capacite_kg }} kg
-      — {{ vehicule.disponible|yesno:"disponible,indisponible" }}</li>
-  {% empty %}
-  <li>Ce transporteur n'a aucun véhicule.</li>
-  {% endfor %}
-</ul>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-truck me-1"></i> Véhicules ({{ vehicules|length }})</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Immatriculation</th><th>Type</th><th>Capacité</th><th>Disponibilité</th></tr></thead>
+        <tbody>
+          {% for vehicule in vehicules %}
+          <tr>
+            <td><a href="{% url 'vehicules:detail' vehicule.pk %}">{{ vehicule.immatriculation|upper }}</a></td>
+            <td>{{ vehicule.get_type_vehicule_display }}</td>
+            <td>{{ vehicule.capacite_kg }} kg</td>
+            <td>{{ vehicule.disponible|yesno:"disponible,indisponible" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">Ce transporteur n'a aucun véhicule.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
-<h3>Offres ({{ offres|length }})</h3>
-<ul class="liste">
-  {% for offre in offres %}
-  <li><a href="{% url 'offres:detail' offre.pk %}">Offre n°{{ offre.pk }}</a>
-      — {{ offre.expedition.reference }} — {{ offre.prix|floatformat:2 }} DT
-      <span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span></li>
-  {% empty %}
-  <li>Aucune offre déposée.</li>
-  {% endfor %}
-</ul>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-file-invoice-dollar me-1"></i> Offres ({{ offres|length }})</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Offre</th><th>Expédition</th><th>Prix</th><th>Statut</th></tr></thead>
+        <tbody>
+          {% for offre in offres %}
+          <tr>
+            <td><a href="{% url 'offres:detail' offre.pk %}">Offre n°{{ offre.pk }}</a></td>
+            <td>{{ offre.expedition.reference }}</td>
+            <td>{{ offre.prix|floatformat:2 }} DT</td>
+            <td><span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">Aucune offre déposée.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 {% else %}
-<p><a href="{% url 'expeditions:ajouter' entreprise.pk %}">+ Publier une expédition</a></p>
-<h3>Expéditions ({{ expeditions|length }})</h3>
-<ul class="liste">
-  {% for expedition in expeditions %}
-  <li><a href="{% url 'expeditions:detail' expedition.reference %}">{{ expedition.reference }}</a>
-      — {{ expedition.ville_depart }} → {{ expedition.ville_arrivee }}
-      <span class="badge {{ expedition.statut|slugify }}">{{ expedition.get_statut_display }}</span></li>
-  {% empty %}
-  <li>Aucune expédition publiée.</li>
-  {% endfor %}
-</ul>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-box me-1"></i> Expéditions ({{ expeditions|length }})</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Référence</th><th>Trajet</th><th>Statut</th></tr></thead>
+        <tbody>
+          {% for expedition in expeditions %}
+          <tr>
+            <td><a href="{% url 'expeditions:detail' expedition.reference %}">{{ expedition.reference }}</a></td>
+            <td>{{ expedition.ville_depart }} → {{ expedition.ville_arrivee }}</td>
+            <td><span class="badge {{ expedition.statut|slugify }}">{{ expedition.get_statut_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="text-center text-muted py-4">Aucune expédition publiée.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 {% endif %}
-<a class="retour" href="{% url 'entreprises:liste' %}">← Retour à la liste</a>
+<a class="btn btn-link px-0" href="{% url 'entreprises:liste' %}">← Retour à la liste</a>
 {% endblock %}

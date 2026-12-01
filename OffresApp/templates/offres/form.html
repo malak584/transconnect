@@ -2,11 +2,19 @@
 {% block title %}{% if object %}Modifier l'offre{% else %}Proposer une offre{% endif %}{% endblock %}
 
 {% block content %}
-<h2>{% if object %}Modifier l'offre n°{{ object.pk }}{% else %}Proposer une offre pour {{ entreprise.raison_sociale }}{% endif %}</h2>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">{% if object %}Enregistrer{% else %}Envoyer l'offre{% endif %}</button>
-</form>
-<a class="retour" href="{% url 'offres:liste' %}">← Retour à la liste</a>
+<h1 class="mt-2">{% if object %}Modifier l'offre n°{{ object.pk }}{% else %}Proposer une offre pour {{ user.entreprise.raison_sociale }}{% endif %}</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'offres:liste' %}">Offres</a></li>
+  <li class="breadcrumb-item active">{% if object %}Modifier{% else %}Proposer{% endif %}</li>
+</ol>
+<div class="card mb-4" style="max-width: 720px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <button type="submit" class="btn btn-primary">{% if object %}Enregistrer{% else %}Envoyer l'offre{% endif %}</button>
+      <a class="btn btn-link" href="{% url 'offres:liste' %}">← Retour à la liste</a>
+    </form>
+  </div>
+</div>
 {% endblock %}
