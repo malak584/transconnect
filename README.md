@@ -55,9 +55,9 @@ Tests faits sur le serveur de développement avec un token par compte. Expéditi
 
 ### Questions
 
-1. **401 ou 403 ?** Au cas 1, le serveur ne sait pas qui appelle : pas de token, donc 401 (« non authentifié »), avec l'en-tête `WWW-Authenticate: Token` qui indique comment s'authentifier. Au cas 4, le serveur sait très bien qui appelle (`transporteur_a`), mais son rôle n'a pas le droit de créer une expédition : 403 (« authentifié mais interdit »).
+1. **401 ou 403 ?** Au cas 1, le serveur ne sait pas qui appelle : pas de token, donc 401 (« non authentifié »), avec un en-tête `WWW-Authenticate` qui indique comment s'authentifier (`Token` à l'étape A5 ; `Bearer realm="api"` depuis que `JWTAuthentication` est la première classe, en partie B). Au cas 4, le serveur sait très bien qui appelle (`transporteur_a`), mais son rôle n'a pas le droit de créer une expédition : 403 (« authentifié mais interdit »).
 
-2. **Session en premier.** En mettant `SessionAuthentication` avant `TokenAuthentication` dans `DEFAULT_AUTHENTICATION_CLASSES`, le cas 1 renvoie **403 au lieu de 401** (le cas 2 aussi). DRF choisit le code d'après la première classe d'authentification : la session n'envoie pas d'en-tête `WWW-Authenticate`, donc DRF ne peut pas répondre 401 et renvoie 403. L'ordre d'origine (Token, Session, Basic) a été rétabli ensuite.
+2. **Session en premier.** En mettant `SessionAuthentication` avant `TokenAuthentication` dans `DEFAULT_AUTHENTICATION_CLASSES`, le cas 1 renvoie **403 au lieu de 401** (le cas 2 aussi). DRF choisit le code d'après la première classe d'authentification : la session n'envoie pas d'en-tête `WWW-Authenticate`, donc DRF ne peut pas répondre 401 et renvoie 403. L'ordre d'origine a été rétabli ensuite (Token, Session, Basic à ce moment-là ; `JWTAuthentication` a été ajoutée en première position en partie B).
 
 3. **Modifier `statut`.** Ce n'est pas acceptable aujourd'hui : `statut` est encore modifiable par PATCH, donc un chargeur pourrait marquer lui-même une expédition comme « livrée ». Il faut rendre `statut` en lecture seule et ne le changer que par une action dédiée qui vérifie qui a le droit de faire chaque transition.
 
