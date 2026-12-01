@@ -35,3 +35,28 @@ Réponse : `HTTP/1.1 204 No Content`.
 ### Cause
 
 `ExpeditionViewSet` utilise `Expedition.objects.all()` sans `permission_classes`, donc la permission par défaut de DRF (`AllowAny`) s'applique, et `ExpeditionSerializer` utilise `fields = '__all__'`, ce qui expose `entreprise` et `statut` en écriture.
+
+### A5. Matrice de tests 401 / 403
+
+Tests faits sur le serveur de développement avec un token par compte. Expéditions de test : A1 et A2 appartiennent à l'entreprise A (`chargeur_a`), B1 et B2 à l'entreprise B (`chargeur_b`).
+
+| # | Compte | Requête | Attendu | Observé |
+|---|--------|---------|---------|---------|
+| 1 | Anonyme | GET liste | 401 | 401 `Authentication credentials were not provided.` |
+| 2 | Token invalide | GET liste | 401 | 401 `Invalid token.` |
+| 3 | chargeur_a | GET liste | 200 | 200 |
+| 4 | transporteur_a | POST | 403 | 403 `Réservé aux chargeurs.` |
+| 5 | chargeur_a | POST valide | 201, entreprise = A | 201, `entreprise` = A (3) |
+| 6 | chargeur_a | PATCH expédition de B | 403 | 403 `Vous n'êtes pas propriétaire de cette ressource.` |
+| 7 | chargeur_a | PATCH la sienne | 200 | 200 |
+| 8 | chargeur_a | DELETE la sienne | 204 | 204 |
+| 9 | admin_a | DELETE expédition de B | 204 | 204 |
+| 10 | transporteur_a | DELETE | 403 | 403 `Vous n'êtes pas propriétaire de cette ressource.` |
+
+### Questions
+
+1. **401 ou 403 ?** Au cas 1, le serveur ne sait pas qui appelle : pas de token, donc 401 (« non authentifié »), avec l'en-tête `WWW-Authenticate: Token` qui indique comment s'authentifier. Au cas 4, le serveur sait très bien qui appelle (`transporteur_a`), mais son rôle n'a pas le droit de créer une expédition : 403 (« authentifié mais interdit »).
+
+2. **Session en premier.** En mettant `SessionAuthentication` avant `TokenAuthentication` dans `DEFAULT_AUTHENTICATION_CLASSES`, le cas 1 renvoie **403 au lieu de 401** (le cas 2 aussi). DRF choisit le code d'après la première classe d'authentification : la session n'envoie pas d'en-tête `WWW-Authenticate`, donc DRF ne peut pas répondre 401 et renvoie 403. L'ordre d'origine (Token, Session, Basic) a été rétabli ensuite.
+
+3. **Modifier `statut`.** Ce n'est pas acceptable aujourd'hui : `statut` est encore modifiable par PATCH, donc un chargeur pourrait marquer lui-même une expédition comme « livrée ». Il faut rendre `statut` en lecture seule et ne le changer que par une action dédiée qui vérifie qui a le droit de faire chaque transition.
