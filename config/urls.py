@@ -19,12 +19,18 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from EntrepriseApp.views import InscriptionView
+from ExpeditionsApp.view_api import ExpeditionViewSet
+from rest_framework.routers import DefaultRouter
+router = DefaultRouter()
+router.register(r'expeditions', ExpeditionViewSet, basename='expedition')
+
 
 admin.site.site_header = "TransConnect — Espace opérations"
 admin.site.site_title = "TransConnect Admin"
 admin.site.index_title = "Pilotage des expéditions, offres et flotte"
 
 urlpatterns = [
+    path('api/', include(router.urls)),
     path('admin/', admin.site.urls),
     path('', RedirectView.as_view(pattern_name='expeditions:liste'), name='accueil'),
     path('expeditions/', include('ExpeditionsApp.urls')),
