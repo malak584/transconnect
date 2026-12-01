@@ -96,3 +96,44 @@ class AuthentificationEtPermissionsTest(ApiBase):
         c = self.client_de(self.admin)
         self.assertEqual(c.patch(self.detail, {'ville_depart': 'Admin'}, format='json').status_code, 200)
         self.assertEqual(c.delete(self.detail).status_code, 204)
+
+
+class EntrepriseDeduiteDeLUtilisateurTest(ApiBase):
+    def test_entreprise_du_corps_est_ignoree(self):
+        # chargeur "autre" poste avec l'id de l'entreprise de l'autre chargeur : l'expedition reste a lui
+        c = self.client_de(self.autre_chargeur.gerant)
+        reponse = c.post('/api/expeditions/', self.corps(entreprise=self.chargeur.pk), format='json')
+        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual(reponse.data['entreprise'], self.autre_chargeur.pk)
+        self.assertEqual(Expedition.objects.get(pk=reponse.data['id']).entreprise, self.autre_chargeur)
+
+    def test_entreprise_absente_du_corps_nest_plus_requise(self):
+        reponse = self.client_de(self.chargeur.gerant).post('/api/expeditions/', self.corps(), format='json')
+        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual(reponse.data['entreprise'], self.chargeur.pk)
+
+    def test_entreprise_non_modifiable_par_patch_ou_put(self):
+        c = self.client_de(self.chargeur.gerant)
+        c.patch(self.detail, {'entreprise': self.autre_chargeur.pk}, format='json')
+        c.put(self.detail, self.corps(entreprise=self.autre_chargeur.pk), format='json')
+        self.expedition.refresh_from_db()
+        self.assertEqual(self.expedition.entreprise, self.chargeur)
+
+    def test_reference_non_modifiable(self):
+        reponse = self.client_de(self.chargeur.gerant).post('/api/expeditions/', self.corps(reference='EXP-99-99999'), format='json')
+        self.assertEqual(reponse.status_code, 201)
+        self.assertNotEqual(reponse.data['reference'], 'EXP-99-99999')
+
+    def test_utilisateur_sans_entreprise_recoit_403_et_pas_500(self):
+        sans_entreprise = Utilisateur.objects.create_user('sansste', 'sansste@gmail.com', None, telephone='12345678')
+        self.assertEqual(sans_entreprise.role, 'chargeur')
+        reponse = self.client_de(sans_entreprise).post('/api/expeditions/', self.corps(), format='json')
+        self.assertEqual(reponse.status_code, 403)
+
+    def test_role_chargeur_avec_entreprise_transporteur_recoit_400_et_pas_500(self):
+        # incoherence possible via l'admin : role chargeur mais entreprise de type transporteur
+        Utilisateur.objects.filter(pk=self.transporteur.gerant_id).update(role='chargeur')
+        self.transporteur.gerant.refresh_from_db()
+        reponse = self.client_de(self.transporteur.gerant).post('/api/expeditions/', self.corps(), format='json')
+        self.assertEqual(reponse.status_code, 400)
+        self.assertFalse(Expedition.objects.filter(ville_depart='Sousse').exists())
