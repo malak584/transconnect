@@ -1,3 +1,5 @@
+import secrets
+
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
@@ -59,10 +61,11 @@ class AuthentificationEtPermissionsTest(ApiBase):
 
     def test_endpoint_de_token(self):
         gerant = self.chargeur.gerant
-        gerant.set_password('mot-de-passe-test-12')
+        mot_de_passe = secrets.token_urlsafe(16)
+        gerant.set_password(mot_de_passe)
         gerant.save()
         c = APIClient()
-        reponse = c.post('/api/auth/token/', {'username': gerant.username, 'password': 'mot-de-passe-test-12'}, format='json')
+        reponse = c.post('/api/auth/token/', {'username': gerant.username, 'password': mot_de_passe}, format='json')
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.data['token'], Token.objects.get(user=gerant).key)
         self.assertEqual(c.post('/api/auth/token/', {'username': gerant.username, 'password': 'faux'}, format='json').status_code, 400)
@@ -141,7 +144,7 @@ class EntrepriseDeduiteDeLUtilisateurTest(ApiBase):
 
 
 class JwtTest(ApiBase):
-    MOT_DE_PASSE = 'mot-de-passe-test-12'
+    MOT_DE_PASSE = secrets.token_urlsafe(16)  # genere a chaque execution
 
     def setUp(self):
         gerant = self.chargeur.gerant
