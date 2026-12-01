@@ -1,0 +1,17 @@
+/* Styles propres a TransConnect, charges apres le template SB Admin. */
+
+/* Pastilles de statut (expeditions / offres) */
+.badge.publiee, .badge.proposee { background-color: #f0ad4e !important; }
+.badge.attribuee { background-color: #337ab7 !important; }
+.badge.livree, .badge.acceptee { background-color: #5cb85c !important; }
+.badge.annulee, .badge.refusee { background-color: #d9534f !important; }
+.badge.en-cours { background-color: #5bc0de !important; }
+
+/* Liste de details (dl) dans une carte */
+dl.detail { display: grid; grid-template-columns: 12rem 1fr; gap: .5rem 1rem; margin: 0; }
+dl.detail dt { font-weight: 600; }
+dl.detail dd { margin: 0; }
+
+/* Champs de formulaire Django */
+.champ { margin-bottom: 1rem; }
+.champ .helptext { font-size: .85rem; color: #6c757d; }
