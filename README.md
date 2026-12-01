@@ -60,3 +60,35 @@ Tests faits sur le serveur de développement avec un token par compte. Expéditi
 2. **Session en premier.** En mettant `SessionAuthentication` avant `TokenAuthentication` dans `DEFAULT_AUTHENTICATION_CLASSES`, le cas 1 renvoie **403 au lieu de 401** (le cas 2 aussi). DRF choisit le code d'après la première classe d'authentification : la session n'envoie pas d'en-tête `WWW-Authenticate`, donc DRF ne peut pas répondre 401 et renvoie 403. L'ordre d'origine (Token, Session, Basic) a été rétabli ensuite.
 
 3. **Modifier `statut`.** Ce n'est pas acceptable aujourd'hui : `statut` est encore modifiable par PATCH, donc un chargeur pourrait marquer lui-même une expédition comme « livrée ». Il faut rendre `statut` en lecture seule et ne le changer que par une action dédiée qui vérifie qui a le droit de faire chaque transition.
+
+## Workshop Sécurité — Partie B
+
+### B1. JWT (SimpleJWT)
+
+- Routes : `POST /api/auth/jwt/` (renvoie `access` et `refresh`) et `POST /api/auth/jwt/refresh/` (renvoie un nouvel `access`).
+- Appel de l'API avec le mot-clé `Bearer` (`Authorization: Bearer <access>`), alors que le token DRF utilise `Token`.
+- `SIMPLE_JWT` : access 15 minutes, refresh 1 jour, `USER_ID_FIELD = 'user_id'` car la clé primaire de `Utilisateur` s'appelle `user_id` et non `id`.
+
+Résultats observés :
+
+| Essai | Résultat |
+|-------|----------|
+| Obtention de la paire de jetons | 200, `access` et `refresh` |
+| GET avec `Bearer <access>` | 200 |
+| GET avec `Token <access>` (mauvais mot-clé) | 401 |
+| Jeton modifié d'un seul caractère | 401 `Token is invalid` |
+| Access expiré (durée réglée à 10 s, attente de 11 s) | 401 |
+| Renouvellement avec le refresh, puis nouvel appel | 200, puis 200 |
+
+**Contenu du jeton (B1.7).** Le payload décodé contient `token_type`, `exp`, `iat`, `jti` et `user_id`.
+
+**Pourquoi ne jamais mettre d'information secrète dans un JWT ?** Le payload est seulement encodé en base64, pas chiffré : n'importe qui qui possède le jeton peut le décoder sans connaître la `SECRET_KEY` (la clé ne sert qu'à vérifier la signature). La signature garantit que le contenu n'a pas été modifié, pas qu'il est confidentiel. Un mot de passe ou une donnée sensible placés dans le jeton seraient donc lisibles par tous ceux qui l'interceptent ou le copient.
+
+### Comparaison Token DRF / JWT (B1.10)
+
+| Critère | Token DRF | JWT (SimpleJWT) |
+|---------|-----------|-----------------|
+| Où est-il vérifié ? | En base de données : le serveur cherche le token dans la table `authtoken_token` à chaque requête. | Par la signature, avec la `SECRET_KEY` : le serveur n'a pas besoin de consulter la base pour valider le jeton. |
+| Durée de vie | Illimitée : un seul token par utilisateur, sans expiration. | Courte : access 15 minutes, renouvelable avec un refresh (1 jour). |
+| Comment le révoquer ? | En supprimant la ligne du token en base : effet immédiat. | Difficile : un access reste valide jusqu'à son expiration ; la liste noire du refresh n'est pas traitée dans cet atelier. |
+| Idéal pour… | Scripts, outils internes, petits clients simples. | Applications mobiles et ERP qui appellent l'API, avec des jetons courts. |

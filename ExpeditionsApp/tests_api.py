@@ -1,5 +1,6 @@
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from config.tests_views import DonneesMixin, creer_entreprise
 from EntrepriseApp.models import Utilisateur
@@ -137,3 +138,65 @@ class EntrepriseDeduiteDeLUtilisateurTest(ApiBase):
         reponse = self.client_de(self.transporteur.gerant).post('/api/expeditions/', self.corps(), format='json')
         self.assertEqual(reponse.status_code, 400)
         self.assertFalse(Expedition.objects.filter(ville_depart='Sousse').exists())
+
+
+class JwtTest(ApiBase):
+    MOT_DE_PASSE = 'mot-de-passe-test-12'
+
+    def setUp(self):
+        gerant = self.chargeur.gerant
+        gerant.set_password(self.MOT_DE_PASSE)
+        gerant.save()
+
+    def paire(self):
+        reponse = APIClient().post('/api/auth/jwt/', {'username': self.chargeur.gerant.username, 'password': self.MOT_DE_PASSE}, format='json')
+        self.assertEqual(reponse.status_code, 200)
+        return reponse.data
+
+    def appel(self, jeton, schema='Bearer'):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f'{schema} {jeton}')
+        return c.get('/api/expeditions/').status_code
+
+    def test_obtention_dune_paire_de_jetons_avec_cle_primaire_user_id(self):
+        # sans USER_ID_FIELD = 'user_id' ce test leverait une AttributeError (erreur 500)
+        paire = self.paire()
+        self.assertEqual(set(paire), {'access', 'refresh'})
+
+    def test_access_accepte_avec_bearer_et_refuse_avec_token(self):
+        paire = self.paire()
+        self.assertEqual(self.appel(paire['access']), 200)
+        self.assertEqual(self.appel(paire['access'], schema='Token'), 401)
+
+    def test_mauvais_mot_de_passe(self):
+        reponse = APIClient().post('/api/auth/jwt/', {'username': self.chargeur.gerant.username, 'password': 'faux'}, format='json')
+        self.assertEqual(reponse.status_code, 401)
+
+    def test_jeton_falsifie_refuse(self):
+        access = self.paire()['access']
+        falsifie = access[:-1] + ('A' if access[-1] != 'A' else 'B')
+        self.assertEqual(self.appel(falsifie), 401)
+
+    def test_jeton_expire_refuse(self):
+        from datetime import timedelta
+        jeton = AccessToken.for_user(self.chargeur.gerant)
+        jeton.set_exp(lifetime=-timedelta(seconds=1))
+        self.assertEqual(self.appel(str(jeton)), 401)
+
+    def test_renouvellement_par_refresh(self):
+        paire = self.paire()
+        reponse = APIClient().post('/api/auth/jwt/refresh/', {'refresh': paire['refresh']}, format='json')
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(self.appel(reponse.data['access']), 200)
+
+    def test_un_refresh_ne_sert_pas_dacces(self):
+        self.assertEqual(self.appel(self.paire()['refresh']), 401)
+
+    def test_les_permissions_s_appliquent_aussi_avec_jwt(self):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {self.paire()['access']}")
+        reponse = c.patch(f'/api/expeditions/{self.expedition.pk}/', {'ville_depart': 'Jwt'}, format='json')
+        self.assertEqual(reponse.status_code, 200)
+        autre = APIClient()
+        autre.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(self.autre_chargeur.gerant)}")
+        self.assertEqual(autre.patch(f'/api/expeditions/{self.expedition.pk}/', {'ville_depart': 'X'}, format='json').status_code, 403)

@@ -22,6 +22,7 @@ from EntrepriseApp.views import InscriptionView
 from ExpeditionsApp.view_api import ExpeditionViewSet
 from rest_framework.authtoken.views import obtain_auth_token
 from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 router = DefaultRouter()
 router.register(r'expeditions', ExpeditionViewSet, basename='expedition')
 
@@ -33,6 +34,8 @@ admin.site.index_title = "Pilotage des expéditions, offres et flotte"
 urlpatterns = [
     path('api-auth/', include('rest_framework.urls')),
     path('api/auth/token/', obtain_auth_token),
+    path('api/auth/jwt/', TokenObtainPairView.as_view()),
+    path('api/auth/jwt/refresh/', TokenRefreshView.as_view()),
     path('api/', include(router.urls)),
     path('admin/', admin.site.urls),
     path('', RedirectView.as_view(pattern_name='expeditions:liste'), name='accueil'),
