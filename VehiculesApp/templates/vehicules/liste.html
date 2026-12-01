@@ -2,19 +2,37 @@
 {% block title %}Véhicules{% endblock %}
 
 {% block content %}
-<h2>Flotte de véhicules ({{ vehicules|length }})</h2>
-<p><a href="{% url 'vehicules:ajouter' %}">+ Ajouter un véhicule</a></p>
-<ul class="liste">
-  {% for vehicule in vehicules %}
-  <li>
-    <a href="{% url 'vehicules:detail' vehicule.pk %}">{{ vehicule.immatriculation|upper }}</a>
-    — {{ vehicule.get_type_vehicule_display }}, {{ vehicule.capacite_kg }} kg
-    — {{ vehicule.entreprise.raison_sociale }}
-    <br>
-    <small>{{ vehicule.disponible|yesno:"Disponible,Indisponible" }}</small>
-  </li>
-  {% empty %}
-  <li>Aucun véhicule enregistré pour le moment.</li>
-  {% endfor %}
-</ul>
+<div class="d-flex justify-content-between align-items-center mt-2 mb-3">
+  <h1 class="mb-0">Flotte de véhicules ({{ vehicules|length }})</h1>
+  {% if user.entreprise.type_entreprise == 'transporteur' %}
+  <a class="btn btn-primary" href="{% url 'vehicules:ajouter' %}"><i class="fas fa-plus me-1"></i>Ajouter un véhicule</a>
+  {% endif %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-truck me-1"></i> Véhicules enregistrés</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Immatriculation</th><th>Type</th><th>Capacité</th><th>Transporteur</th><th>Disponibilité</th></tr></thead>
+        <tbody>
+          {% for vehicule in vehicules %}
+          <tr>
+            <td><a href="{% url 'vehicules:detail' vehicule.pk %}">{{ vehicule.immatriculation|upper }}</a></td>
+            <td>{{ vehicule.get_type_vehicule_display }}</td>
+            <td>{{ vehicule.capacite_kg }} kg</td>
+            <td>{{ vehicule.entreprise.raison_sociale }}</td>
+            <td>
+              {% if vehicule.disponible %}<span class="badge bg-success">Disponible</span>
+              {% else %}<span class="badge bg-secondary">Indisponible</span>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-muted py-4">Aucun véhicule enregistré pour le moment.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 {% endblock %}

@@ -2,25 +2,36 @@
 {% block title %}Offre n°{{ offre.pk }}{% endblock %}
 
 {% block content %}
-<h2>Offre n°{{ offre.pk }}
-  <span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span>
-</h2>
-<dl>
-  <dt>Expédition</dt>
-  <dd><a href="{% url 'expeditions:detail' offre.expedition.reference %}">{{ offre.expedition.reference }}</a>
-      ({{ offre.expedition.ville_depart }} → {{ offre.expedition.ville_arrivee }})</dd>
-  <dt>Transporteur</dt>
-  <dd><a href="{% url 'entreprises:detail' offre.transporteur.pk %}">{{ offre.transporteur.raison_sociale }}</a></dd>
-  <dt>Véhicule</dt>
-  <dd><a href="{% url 'vehicules:detail' offre.vehicule.pk %}">{{ offre.vehicule.immatriculation|upper }}</a></dd>
-  <dt>Prix</dt><dd>{{ offre.prix|floatformat:2 }} DT</dd>
-  <dt>Délai</dt><dd>{{ offre.delai_jours }} jour{{ offre.delai_jours|pluralize }}</dd>
-  <dt>Proposée le</dt><dd>{{ offre.date_proposition|date:"d/m/Y" }}</dd>
-</dl>
+<h1 class="mt-2">Offre n°{{ offre.pk }}
+  <span class="badge fs-6 align-middle {{ offre.statut }}">{{ offre.get_statut_display }}</span>
+</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'offres:liste' %}">Offres</a></li>
+  <li class="breadcrumb-item active">n°{{ offre.pk }}</li>
+</ol>
 
-<p>
-  {% if offre.statut == 'proposee' %}<a href="{% url 'offres:modifier' offre.pk %}">Modifier</a> ·{% endif %}
-  <a href="{% url 'offres:supprimer' offre.pk %}">Supprimer</a>
-</p>
-<a class="retour" href="{% url 'offres:liste' %}">← Retour à la liste</a>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-circle-info me-1"></i> Détails</div>
+  <div class="card-body">
+    <dl class="detail">
+      <dt>Expédition</dt>
+      <dd><a href="{% url 'expeditions:detail' offre.expedition.reference %}">{{ offre.expedition.reference }}</a>
+          ({{ offre.expedition.ville_depart }} → {{ offre.expedition.ville_arrivee }})</dd>
+      <dt>Transporteur</dt>
+      <dd><a href="{% url 'entreprises:detail' offre.transporteur.pk %}">{{ offre.transporteur.raison_sociale }}</a></dd>
+      <dt>Véhicule</dt>
+      <dd><a href="{% url 'vehicules:detail' offre.vehicule.pk %}">{{ offre.vehicule.immatriculation|upper }}</a></dd>
+      <dt>Prix</dt><dd>{{ offre.prix|floatformat:2 }} DT</dd>
+      <dt>Délai</dt><dd>{{ offre.delai_jours }} jour{{ offre.delai_jours|pluralize }}</dd>
+      <dt>Proposée le</dt><dd>{{ offre.date_proposition|date:"d/m/Y" }}</dd>
+    </dl>
+  </div>
+  {% if offre.transporteur.gerant_id == user.pk %}
+  <div class="card-footer">
+    {% if offre.statut == 'proposee' %}<a class="btn btn-primary btn-sm" href="{% url 'offres:modifier' offre.pk %}"><i class="fas fa-pen me-1"></i>Modifier</a>{% endif %}
+    <a class="btn btn-outline-danger btn-sm" href="{% url 'offres:supprimer' offre.pk %}"><i class="fas fa-trash me-1"></i>Supprimer</a>
+  </div>
+  {% endif %}
+</div>
+<a class="btn btn-link px-0" href="{% url 'offres:liste' %}">← Retour à la liste</a>
 {% endblock %}

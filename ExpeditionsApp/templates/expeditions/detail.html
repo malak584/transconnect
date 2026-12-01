@@ -2,36 +2,65 @@
 {% block title %}Expédition {{ expedition.reference }}{% endblock %}
 
 {% block content %}
-<h2>Expédition {{ expedition.reference }}
-  <span class="badge {{ expedition.statut|slugify }}">{{ expedition.get_statut_display }}</span>
-</h2>
-<dl>
-  <dt>Chargeur</dt>
-  <dd><a href="{% url 'entreprises:detail' expedition.entreprise.pk %}">{{ expedition.entreprise.raison_sociale }}</a></dd>
-  <dt>Trajet</dt><dd>{{ expedition.ville_depart }} → {{ expedition.ville_arrivee }}</dd>
-  <dt>Date souhaitée</dt><dd>{{ expedition.date_souhaitee|date:"d/m/Y" }}</dd>
-  <dt>Poids</dt><dd>{{ expedition.poids_kg|floatformat:2 }} kg</dd>
-  <dt>Description</dt><dd>{{ expedition.description|default:"—"|linebreaksbr }}</dd>
-  <dt>Créée le</dt><dd>{{ expedition.created_at|date:"d/m/Y H:i" }}</dd>
-</dl>
+<h1 class="mt-2">Expédition {{ expedition.reference }}
+  <span class="badge fs-6 align-middle {{ expedition.statut|slugify }}">{{ expedition.get_statut_display }}</span>
+</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'expeditions:liste' %}">Expéditions</a></li>
+  <li class="breadcrumb-item active">{{ expedition.reference }}</li>
+</ol>
 
-<h3>{{ offres|length }} offre{{ offres|length|pluralize }} reçue{{ offres|length|pluralize }}</h3>
-<ul class="liste">
-  {% for offre in offres %}
-  <li>
-    <a href="{% url 'offres:detail' offre.pk %}">Offre n°{{ offre.pk }}</a>
-    — {{ offre.transporteur.raison_sociale }} avec {{ offre.vehicule.immatriculation }} :
-    {{ offre.prix|floatformat:2 }} DT en {{ offre.delai_jours }} jour{{ offre.delai_jours|pluralize }}
-    <span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span>
-  </li>
-  {% empty %}
-  <li>Aucune offre pour cette expédition.</li>
-  {% endfor %}
-</ul>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-circle-info me-1"></i> Détails</div>
+  <div class="card-body">
+    <dl class="detail">
+      <dt>Chargeur</dt>
+      <dd><a href="{% url 'entreprises:detail' expedition.entreprise.pk %}">{{ expedition.entreprise.raison_sociale }}</a></dd>
+      <dt>Trajet</dt><dd>{{ expedition.ville_depart }} → {{ expedition.ville_arrivee }}</dd>
+      <dt>Date souhaitée</dt><dd>{{ expedition.date_souhaitee|date:"d/m/Y" }}</dd>
+      <dt>Poids</dt><dd>{{ expedition.poids_kg|floatformat:2 }} kg</dd>
+      <dt>Description</dt><dd>{{ expedition.description|default:"—"|linebreaksbr }}</dd>
+      <dt>Créée le</dt><dd>{{ expedition.created_at|date:"d/m/Y H:i" }}</dd>
+    </dl>
+  </div>
+  {% if user.is_authenticated %}
+  {% if expedition.entreprise.gerant_id == user.pk or user.entreprise.type_entreprise == 'transporteur' and expedition.statut == 'publiee' %}
+  <div class="card-footer">
+    {% if expedition.entreprise.gerant_id == user.pk %}
+    <a class="btn btn-primary btn-sm" href="{% url 'expeditions:modifier' expedition.reference %}"><i class="fas fa-pen me-1"></i>Modifier</a>
+    <a class="btn btn-outline-danger btn-sm" href="{% url 'expeditions:supprimer' expedition.reference %}"><i class="fas fa-trash me-1"></i>Supprimer</a>
+    {% else %}
+    <a class="btn btn-primary btn-sm" href="{% url 'offres:ajouter' %}"><i class="fas fa-file-invoice-dollar me-1"></i>Proposer une offre</a>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
 
-<p>
-  <a href="{% url 'expeditions:modifier' expedition.reference %}">Modifier</a> ·
-  <a href="{% url 'expeditions:supprimer' expedition.reference %}">Supprimer</a>
-</p>
-<a class="retour" href="{% url 'expeditions:liste' %}">← Retour à la liste</a>
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-file-invoice-dollar me-1"></i>
+    {{ offres|length }} offre{{ offres|length|pluralize }} reçue{{ offres|length|pluralize }}</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Offre</th><th>Transporteur</th><th>Véhicule</th><th>Prix</th><th>Délai</th><th>Statut</th></tr></thead>
+        <tbody>
+          {% for offre in offres %}
+          <tr>
+            <td><a href="{% url 'offres:detail' offre.pk %}">Offre n°{{ offre.pk }}</a></td>
+            <td>{{ offre.transporteur.raison_sociale }}</td>
+            <td>{{ offre.vehicule.immatriculation }}</td>
+            <td>{{ offre.prix|floatformat:2 }} DT</td>
+            <td>{{ offre.delai_jours }} jour{{ offre.delai_jours|pluralize }}</td>
+            <td><span class="badge {{ offre.statut }}">{{ offre.get_statut_display }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-center text-muted py-4">Aucune offre pour cette expédition.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<a class="btn btn-link px-0" href="{% url 'expeditions:liste' %}">← Retour à la liste</a>
 {% endblock %}

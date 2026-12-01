@@ -1,9 +1,11 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
+from EntrepriseApp.mixins import TransporteurRequisMixin
 from .forms import VehiculeForm
 from .models import Vehicule
 
@@ -23,6 +25,7 @@ def detail_vehicule(request, pk):
     return render(request, 'vehicules/detail.html', {'vehicule': vehicule, 'offres': offres})
 
 
+@login_required
 @require_POST
 def supprimer_vehicule(request, pk):
     vehicule = get_object_or_404(Vehicule, pk=pk)
@@ -55,18 +58,31 @@ class VehiculeDetailView(DetailView):
         return context
 
 
-class VehiculeCreateView(CreateView):
+class VehiculesDeMonEntrepriseMixin:
+    """Un transporteur ne voit (et donc ne modifie) que ses propres vehicules : les autres sont introuvables (404)."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(entreprise=self.request.user.entreprise)
+
+
+class MesVehiculesListView(TransporteurRequisMixin, VehiculesDeMonEntrepriseMixin, VehiculeListView):
+    pass
+
+
+class VehiculeCreateView(TransporteurRequisMixin, CreateView):
     model = Vehicule
     form_class = VehiculeForm
     template_name = 'vehicules/form.html'
     success_url = reverse_lazy('vehicules:liste')
 
     def form_valid(self, form):
+        # entreprise : deduite de l'utilisateur connecte, jamais choisie par le client
+        form.instance.entreprise = self.request.user.entreprise
         messages.success(self.request, "Le véhicule a été ajouté.")
         return super().form_valid(form)
 
 
-class VehiculeUpdateView(UpdateView):
+class VehiculeUpdateView(TransporteurRequisMixin, VehiculesDeMonEntrepriseMixin, UpdateView):
     model = Vehicule
     form_class = VehiculeForm
     template_name = 'vehicules/form.html'
@@ -77,7 +93,7 @@ class VehiculeUpdateView(UpdateView):
         return super().form_valid(form)
 
 
-class VehiculeDeleteView(DeleteView):
+class VehiculeDeleteView(TransporteurRequisMixin, VehiculesDeMonEntrepriseMixin, DeleteView):
     model = Vehicule
     template_name = 'vehicules/confirm_delete.html'
     context_object_name = 'vehicule'

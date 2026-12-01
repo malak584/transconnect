@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Créer mon entreprise{% endblock %}
+
+{% block content %}
+<h1 class="mt-2">Créer mon entreprise</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'entreprises:liste' %}">Entreprises</a></li>
+  <li class="breadcrumb-item active">Nouvelle entreprise</li>
+</ol>
+<div class="card mb-4" style="max-width: 720px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <button type="submit" class="btn btn-primary">Créer mon entreprise</button>
+      <a class="btn btn-link" href="{% url 'entreprises:liste' %}">← Retour à la liste</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,11 +1,13 @@
 from django import forms
 
+from config.forms import BootstrapFormMixin
+
 from ExpeditionsApp.models import Expedition
 from VehiculesApp.models import Vehicule
 from .models import Offre
 
 
-class OffreForm(forms.ModelForm):
+class OffreForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Offre
         fields = ['expedition', 'vehicule', 'prix', 'delai_jours']
@@ -16,7 +18,7 @@ class OffreForm(forms.ModelForm):
         self.fields['vehicule'].queryset = Vehicule.objects.filter(entreprise=transporteur, disponible=True)
 
 
-class OffreModifForm(forms.ModelForm):
+class OffreModifForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Offre
         fields = ['prix', 'delai_jours']

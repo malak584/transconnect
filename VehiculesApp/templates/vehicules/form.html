@@ -2,11 +2,19 @@
 {% block title %}{% if object %}Modifier le véhicule{% else %}Ajouter un véhicule{% endif %}{% endblock %}
 
 {% block content %}
-<h2>{% if object %}Modifier le véhicule {{ object.immatriculation }}{% else %}Ajouter un véhicule{% endif %}</h2>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Enregistrer</button>
-</form>
-<a class="retour" href="{% url 'vehicules:liste' %}">← Retour à la liste</a>
+<h1 class="mt-2">{% if object %}Modifier le véhicule {{ object.immatriculation }}{% else %}Ajouter un véhicule{% endif %}</h1>
+<ol class="breadcrumb mb-4">
+  <li class="breadcrumb-item"><a href="{% url 'vehicules:liste' %}">Véhicules</a></li>
+  <li class="breadcrumb-item active">{% if object %}Modifier{% else %}Ajouter{% endif %}</li>
+</ol>
+<div class="card mb-4" style="max-width: 720px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <button type="submit" class="btn btn-primary">Enregistrer</button>
+      <a class="btn btn-link" href="{% url 'vehicules:liste' %}">← Retour à la liste</a>
+    </form>
+  </div>
+</div>
 {% endblock %}

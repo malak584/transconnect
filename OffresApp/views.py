@@ -1,11 +1,12 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
-from EntrepriseApp.models import Entreprise
+from EntrepriseApp.mixins import TransporteurRequisMixin
 from .forms import OffreForm, OffreModifForm
 from .models import Offre
 
@@ -24,6 +25,7 @@ def detail_offre(request, pk):
     return render(request, 'offres/detail.html', {'offre': offre})
 
 
+@login_required
 @require_POST
 def supprimer_offre(request, pk):
     offre = get_object_or_404(Offre, pk=pk)
@@ -50,13 +52,13 @@ class OffreDetailView(DetailView):
         return Offre.objects.select_related('expedition', 'transporteur', 'vehicule')
 
 
-class OffreCreateView(CreateView):
+class OffreCreateView(TransporteurRequisMixin, CreateView):
     model = Offre
     form_class = OffreForm
     template_name = 'offres/form.html'
 
     def get_entreprise_courante(self):
-        return get_object_or_404(Entreprise, pk=self.kwargs['entreprise_id'], type_entreprise='transporteur')
+        return self.request.user.entreprise
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -82,13 +84,14 @@ class OffreCreateView(CreateView):
         return reverse('expeditions:detail', kwargs={'reference': self.object.expedition.reference})
 
 
-class OffreUpdateView(UpdateView):
+class OffreUpdateView(TransporteurRequisMixin, UpdateView):
     model = Offre
     form_class = OffreModifForm
     template_name = 'offres/form.html'
 
     def get_queryset(self):
-        return Offre.objects.filter(statut='proposee').select_related('expedition', 'transporteur')
+        return (Offre.objects.filter(statut='proposee', transporteur=self.request.user.entreprise)
+                .select_related('expedition', 'transporteur'))
 
     def form_valid(self, form):
         try:
@@ -103,14 +106,14 @@ class OffreUpdateView(UpdateView):
         return reverse('offres:detail', kwargs={'pk': self.object.pk})
 
 
-class OffreDeleteView(DeleteView):
+class OffreDeleteView(TransporteurRequisMixin, DeleteView):
     model = Offre
     template_name = 'offres/confirm_delete.html'
     context_object_name = 'offre'
     success_url = reverse_lazy('offres:liste')
 
     def get_queryset(self):
-        return Offre.objects.select_related('expedition', 'transporteur')
+        return Offre.objects.filter(transporteur=self.request.user.entreprise).select_related('expedition', 'transporteur')
 
     def form_valid(self, form):
         messages.success(self.request, f"L'offre n°{self.object.pk} a été supprimée.")
