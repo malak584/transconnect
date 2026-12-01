@@ -11,6 +11,14 @@ class IsChargeur(permissions.BasePermission):
                     and request.user.role == 'chargeur')
 
 
+class IsTransporteur(permissions.BasePermission):
+    message = "Réservé aux transporteurs."
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated
+                    and request.user.role == 'transporteur')
+
+
 class IsOwnerEntrepriseOrAdmin(permissions.BasePermission):
     message = "Vous n'êtes pas propriétaire de cette ressource."
 
